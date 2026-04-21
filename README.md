@@ -1,8 +1,53 @@
 # Inkpot Demo
 Small demo project in Unreal showing how to use the Inkpot plugin for Unreal Engine created by [The Chinese Room](https://www.thechineseroom.co.uk/).<br><br>
 Inkpot is a wrapper for the scripting language **Ink** developed by [Inkle Studios](https://www.inklestudios.com/ink/)<br>
-See the [Inkpot github](https://github.com/The-Chinese-Room/Inkpot) for more info on the Inkpot plugin itself.<br><br>
+This fork tracks the plugin through the [`chanceagency/Inkpot`](https://github.com/chanceagency/Inkpot/tree/phenry-integration) fork as a git submodule at `InkpotDemo/Plugins/Inkpot`.<br>
+See the [upstream Inkpot github](https://github.com/The-Chinese-Room/Inkpot) for the original project and the local [Prosetta desktop integration notes](Documentation/PROSETTA-DESKTOP-INTEGRATION.md) for the tandem-fork workflow.<br><br>
 This project works with Unreal Engine version 5.7 or later.<br>
+
+---
+
+## Cloning and setup
+
+Clone this repo with submodules so the forked plugin lands at the expected path:
+
+```bash
+git clone --recurse-submodules https://github.com/hoverbird/InkpotDemo.git
+```
+
+If you already cloned without submodules:
+
+```bash
+git submodule update --init --recursive
+```
+
+The project expects the plugin to live at `InkpotDemo/Plugins/Inkpot`. Do not rename or relocate that folder.
+
+---
+
+## Prosetta Desktop workflow
+
+For the Prosetta-integrated path, Unreal does not authenticate with Prosetta and does not compile Ink.
+
+- Prosetta Desktop authenticates, polls for changes, and maintains the canonical cache.
+- Prosetta Desktop projects the Unreal-facing files into `Saved/Prosetta/`.
+- `Saved/Prosetta/Ink/compiled-story.json` is the canonical story input for this workflow.
+- `Saved/Prosetta/Debug/concatenated-source.ink` is debug-only and should not be compiled in Unreal.
+
+In the Unreal Editor, use `Tools -> Sync Prosetta Projection` to refresh `/Game/InkpotDemo/Stories/ProsettaStory` from the projected compiled JSON and run local event-binding validation.
+
+Expected projected files:
+
+	Saved
+		Prosetta
+			Ink
+				compiled-story.json
+			Debug
+				concatenated-source.ink
+			Events
+				event-handlers.json
+			Manifest
+				projection-manifest.json
 
 ---
 
@@ -56,11 +101,10 @@ The will create the InkpotStoryAsset, that contains the compiled JSON from sourc
 
 ![DragFile](Documentation/DragFile.png)
 
-### Note: .net 5.0 requirement
-If your Ink file fails to import, then you most likely do not have **.net 5.0** installed.<br>
-Inkpot compiles your source when you import using the InkleCate compiler, & InkleCate requires the **.net 5.0** framework.<br>
-To fix install the **.net 5.0** framework <br>
-https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-5.0.17-windows-x64-installer<br>
+### Note: compiler prerequisites only apply to local source imports
+The local `.ink` import path still uses Inkpot's compiler pipeline.<br>
+The Prosetta Desktop path described above does not compile Ink in Unreal and does not require Unreal-side Prosetta HTTP credentials.<br>
+Compiler runtime requirements vary by platform and bundled `inklecate` distribution, so verify the current plugin fork before documenting any platform-specific prerequisite as universal.<br>
 
 ---
 
@@ -568,5 +612,4 @@ Select the automation panel, and click the check box next to **Inkpot**.<br>
 Then hit the play button to start the tests.<br>
 
 ![RunTests](Documentation/RunTests.png)
-
 
