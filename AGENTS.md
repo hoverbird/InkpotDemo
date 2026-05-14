@@ -26,6 +26,8 @@
 - If UE 5.7 is not installed on the current machine, do not claim a full Unreal build/test verification pass. Say explicitly that verification is limited to static inspection or non-Unreal tests.
 - After changing demo editor code, validate the projected workflow in-editor through `Tools -> Sync Prosetta Projection`.
 - After changing the plugin submodule, verify the submodule pointer in the outer repo and keep the plugin path unchanged.
+- If diagnosing PIE teardown crashes on `AdventureDemo`, distinguish gameplay crashes from editor-exit crashes: check crash context `UserActivityHint`. If it is `EditorExit`, treat it as an editor shutdown issue first and avoid reporting it as map logic regressions.
+- Prefer Play-In-Viewport over Simulate mode for reproducible `AdventureDemo` verification; several UE 5.7 editor teardown faults are mode/timing sensitive.
 - After changing Prosetta desktop sync/projection code, run at least:
   - `bun x vitest run tests/desktop-sync-dataset.test.ts tests/desktop-sync-registry.test.ts tests/desktop-sync-engine.test.ts tests/desktop-engine-adapters.test.ts`
   - `bun run check`
