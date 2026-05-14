@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Subsystems/EditorSubsystem.h"
+#include "EditorSubsystem.h"
 #include "InkpotDemoProsettaSyncSubsystem.generated.h"
 
 class FMessageLog;

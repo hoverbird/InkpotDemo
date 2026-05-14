@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
 
-class FToolMenuContext;
+struct FToolMenuContext;
 
 class FInkpotDemoEditorModule : public IModuleInterface
 {

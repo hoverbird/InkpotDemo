@@ -16,10 +16,7 @@ void FInkpotDemoEditorModule::StartupModule()
 
 void FInkpotDemoEditorModule::ShutdownModule()
 {
-	if (UToolMenus::IsToolMenusAvailable())
-	{
-		UToolMenus::UnregisterOwner(this);
-	}
+	UToolMenus::UnregisterOwner(this);
 }
 
 void FInkpotDemoEditorModule::RegisterMenus()

@@ -21,6 +21,7 @@ public class InkpotDemoEditor : ModuleRules
 			new string[]
 			{
 				"AssetRegistry",
+				"EditorSubsystem",
 				"Json",
 				"MessageLog",
 				"Slate",
