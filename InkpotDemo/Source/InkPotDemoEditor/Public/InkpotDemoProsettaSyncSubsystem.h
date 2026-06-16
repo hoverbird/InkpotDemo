@@ -16,6 +16,11 @@ public:
 	UFUNCTION(CallInEditor, Category = "Prosetta")
 	bool SyncProjectedInkData();
 
+	// Default ingestion path: consume the Prosetta-CLI mirror under Saved/Prosetta
+	// ( compiled/story.json + lines/lines.json ) written by `prosetta-sync sync`.
+	UFUNCTION(CallInEditor, Category = "Prosetta")
+	bool SyncFromCli();
+
 	UFUNCTION(CallInEditor, Category = "Prosetta")
 	bool ValidateProjectedEventHandlers();
 
@@ -26,6 +31,10 @@ private:
 	static FString GetEventHandlersPath();
 	static FString GetProjectionManifestPath();
 
+	// Prosetta-CLI mirror layout ( distinct from the Desktop projection paths above ).
+	static FString GetCliCompiledStoryPath();
+	static FString GetCliLinesPath();
+
 	static FString GetStoryAssetPackagePath();
 	static FString GetStoryAssetObjectPath();
 	static FName GetStoryAssetName();
@@ -35,5 +44,11 @@ private:
 	static FString NormalizeObjectPath(const FString& ObjectPath);
 
 	bool UpdateStoryAssetFromProjection(FMessageLog& MessageLog);
+	bool UpdateStoryAssetFromCli(FMessageLog& MessageLog);
 	bool ValidateEventHandlerPayload(FMessageLog& MessageLog);
+
+	// Transform the CLI's lines/lines.json ( array of full line rows, each carrying a
+	// database `id` and a short `lineId` ) into the plugin's keyed-object sidecar form,
+	// keyed by `lineId`. Returns the serialized sidecar JSON, or empty on failure.
+	static FString BuildSidecarFromCliLines(const FString& InLinesJson, int32& OutLineCount);
 };

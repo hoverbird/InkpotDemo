@@ -11,8 +11,10 @@
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
 #include "ScopedTransaction.h"
+#include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 #include "Subsystems/ImportSubsystem.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
@@ -170,6 +172,28 @@ bool UInkpotDemoProsettaSyncSubsystem::SyncProjectedInkData()
 	return bStoryUpdated && bBindingsValidated;
 }
 
+bool UInkpotDemoProsettaSyncSubsystem::SyncFromCli()
+{
+	FMessageLog MessageLog(InkpotDemoProsetta::MessageLogName);
+	MessageLog.NewPage(
+		FText::FromString(TEXT("Sync Prosetta CLI mirror into InkpotDemo")));
+
+	const bool bStoryUpdated = UpdateStoryAssetFromCli(MessageLog);
+
+	if (bStoryUpdated)
+	{
+		MessageLog.Info(FText::Format(
+			NSLOCTEXT(
+				"InkpotDemoProsettaSync",
+				"CliStoryUpdatedMessage",
+				"Updated {0} from the Prosetta-CLI mirror."),
+			FText::FromString(GetStoryAssetObjectPath())));
+	}
+
+	MessageLog.Open(bStoryUpdated ? EMessageSeverity::Info : EMessageSeverity::Error);
+	return bStoryUpdated;
+}
+
 bool UInkpotDemoProsettaSyncSubsystem::ValidateProjectedEventHandlers()
 {
 	FMessageLog MessageLog(InkpotDemoProsetta::MessageLogName);
@@ -203,6 +227,16 @@ FString UInkpotDemoProsettaSyncSubsystem::GetEventHandlersPath()
 FString UInkpotDemoProsettaSyncSubsystem::GetProjectionManifestPath()
 {
 	return InkpotDemoProsetta::CombineProjectionPath(TEXT("Manifest/projection-manifest.json"));
+}
+
+FString UInkpotDemoProsettaSyncSubsystem::GetCliCompiledStoryPath()
+{
+	return InkpotDemoProsetta::CombineProjectionPath(TEXT("compiled/story.json"));
+}
+
+FString UInkpotDemoProsettaSyncSubsystem::GetCliLinesPath()
+{
+	return InkpotDemoProsetta::CombineProjectionPath(TEXT("lines/lines.json"));
 }
 
 FString UInkpotDemoProsettaSyncSubsystem::GetStoryAssetPackagePath()
@@ -363,6 +397,246 @@ bool UInkpotDemoProsettaSyncSubsystem::UpdateStoryAssetFromProjection(
 			NSLOCTEXT(
 				"InkpotDemoProsettaSync",
 				"CreatedStoryAsset",
+				"Created the designated projected story asset at {0}."),
+			FText::FromString(GetStoryAssetObjectPath())));
+	}
+
+	return true;
+}
+
+FString UInkpotDemoProsettaSyncSubsystem::BuildSidecarFromCliLines(
+	const FString& InLinesJson,
+	int32& OutLineCount)
+{
+	OutLineCount = 0;
+
+	TSharedPtr<FJsonObject> RootObject;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(InLinesJson);
+	if (!FJsonSerializer::Deserialize(Reader, RootObject) || !RootObject.IsValid())
+	{
+		return FString();
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* LineValues = nullptr;
+	if (!RootObject->TryGetArrayField(TEXT("lines"), LineValues) || !LineValues)
+	{
+		return FString();
+	}
+
+	// Build the plugin's keyed-object sidecar form: { version, projectId, lines: { <lineId>: {...} } }.
+	const TSharedRef<FJsonObject> SidecarRoot = MakeShared<FJsonObject>();
+	SidecarRoot->SetNumberField(TEXT("version"), 1);
+
+	double ProjectId = 0.0;
+	if (RootObject->TryGetNumberField(TEXT("projectId"), ProjectId))
+	{
+		SidecarRoot->SetNumberField(TEXT("projectId"), ProjectId);
+	}
+
+	const TSharedRef<FJsonObject> LinesMap = MakeShared<FJsonObject>();
+
+	for (const TSharedPtr<FJsonValue>& LineValue : *LineValues)
+	{
+		const TSharedPtr<FJsonObject> LineObject =
+			LineValue.IsValid() ? LineValue->AsObject() : nullptr;
+		if (!LineObject.IsValid())
+		{
+			continue;
+		}
+
+		// The CLI carries both a database `id` and the short `lineId` the <prosetta>
+		// tags reference. Key by `lineId`, falling back to `id` only when absent.
+		FString LineId;
+		if (!LineObject->TryGetStringField(TEXT("lineId"), LineId) || LineId.IsEmpty())
+		{
+			LineObject->TryGetStringField(TEXT("id"), LineId);
+		}
+		if (LineId.IsEmpty())
+		{
+			continue;
+		}
+
+		const TSharedRef<FJsonObject> Entry = MakeShared<FJsonObject>();
+
+		FString StringValue;
+		if (LineObject->TryGetStringField(TEXT("string"), StringValue))
+		{
+			Entry->SetStringField(TEXT("string"), StringValue);
+		}
+
+		FString KindValue;
+		if (LineObject->TryGetStringField(TEXT("kind"), KindValue))
+		{
+			Entry->SetStringField(TEXT("kind"), KindValue);
+		}
+
+		// The plugin reads either `speaker` or `speakerShortname`; emit `speaker`.
+		FString SpeakerValue;
+		if (LineObject->TryGetStringField(TEXT("speaker"), SpeakerValue) ||
+			LineObject->TryGetStringField(TEXT("speakerShortname"), SpeakerValue))
+		{
+			if (!SpeakerValue.IsEmpty())
+			{
+				Entry->SetStringField(TEXT("speaker"), SpeakerValue);
+			}
+		}
+
+		// Copy the author tags object verbatim when present.
+		const TSharedPtr<FJsonObject>* TagsObject = nullptr;
+		if (LineObject->TryGetObjectField(TEXT("tags"), TagsObject) && TagsObject->IsValid())
+		{
+			Entry->SetObjectField(TEXT("tags"), *TagsObject);
+		}
+
+		LinesMap->SetObjectField(LineId, Entry);
+		++OutLineCount;
+	}
+
+	SidecarRoot->SetObjectField(TEXT("lines"), LinesMap);
+
+	FString SidecarJson;
+	const TSharedRef<TJsonWriter<>> Writer =
+		TJsonWriterFactory<>::Create(&SidecarJson);
+	if (!FJsonSerializer::Serialize(SidecarRoot, Writer))
+	{
+		OutLineCount = 0;
+		return FString();
+	}
+
+	return SidecarJson;
+}
+
+bool UInkpotDemoProsettaSyncSubsystem::UpdateStoryAssetFromCli(
+	FMessageLog& MessageLog)
+{
+	// 1. Compiled story: the CLI wraps the bare ink JSON as { projectName, compiledAt, story }.
+	FString CompiledWrapperJson;
+	if (!FFileHelper::LoadFileToString(CompiledWrapperJson, *GetCliCompiledStoryPath()))
+	{
+		MessageLog.Error(FText::Format(
+			NSLOCTEXT(
+				"InkpotDemoProsettaSync",
+				"MissingCliCompiledStory",
+				"Prosetta-CLI compiled story not found at {0}. Run `prosetta-sync sync` first."),
+			FText::FromString(GetCliCompiledStoryPath())));
+		return false;
+	}
+
+	TSharedPtr<FJsonObject> CompiledRoot;
+	const TSharedRef<TJsonReader<>> CompiledReader =
+		TJsonReaderFactory<>::Create(CompiledWrapperJson);
+	if (!FJsonSerializer::Deserialize(CompiledReader, CompiledRoot) || !CompiledRoot.IsValid())
+	{
+		MessageLog.Error(FText::Format(
+			NSLOCTEXT(
+				"InkpotDemoProsettaSync",
+				"MalformedCliCompiledStory",
+				"Prosetta-CLI compiled story at {0} is not valid JSON."),
+			FText::FromString(GetCliCompiledStoryPath())));
+		return false;
+	}
+
+	const TSharedPtr<FJsonObject>* StoryObject = nullptr;
+	if (!CompiledRoot->TryGetObjectField(TEXT("story"), StoryObject) || !StoryObject->IsValid())
+	{
+		MessageLog.Error(FText::Format(
+			NSLOCTEXT(
+				"InkpotDemoProsettaSync",
+				"MissingCliStoryField",
+				"Prosetta-CLI compiled story at {0} has no 'story' field."),
+			FText::FromString(GetCliCompiledStoryPath())));
+		return false;
+	}
+
+	FString CompiledStoryJson;
+	const TSharedRef<TJsonWriter<>> StoryWriter =
+		TJsonWriterFactory<>::Create(&CompiledStoryJson);
+	if (!FJsonSerializer::Serialize(StoryObject->ToSharedRef(), StoryWriter) ||
+		CompiledStoryJson.TrimStartAndEnd().IsEmpty())
+	{
+		MessageLog.Error(FText::FromString(
+			TEXT("Failed to extract the bare compiled story JSON from the Prosetta-CLI wrapper.")));
+		return false;
+	}
+
+	bool bCreatedAsset = false;
+	UInkpotStoryAsset* StoryAsset = LoadOrCreateStoryAsset(bCreatedAsset);
+	if (!IsValid(StoryAsset))
+	{
+		MessageLog.Error(FText::FromString(
+			TEXT("Failed to load or create /Game/InkpotDemo/Stories/ProsettaStory.")));
+		return false;
+	}
+
+	const FScopedTransaction Transaction(
+		NSLOCTEXT(
+			"InkpotDemoProsettaSync",
+			"UpdateCliStoryTransaction",
+			"Update Prosetta-CLI story"));
+
+	StoryAsset->Modify();
+	StoryAsset->SetCompiledJSON(CompiledStoryJson);
+
+	// 2. Line metadata: transform lines/lines.json into the plugin's keyed sidecar form.
+	FString LinesJson;
+	if (FFileHelper::LoadFileToString(LinesJson, *GetCliLinesPath()))
+	{
+		int32 LineCount = 0;
+		const FString SidecarJson = BuildSidecarFromCliLines(LinesJson, LineCount);
+		if (!SidecarJson.IsEmpty() && LineCount > 0)
+		{
+			StoryAsset->SetProsettaJSON(SidecarJson);
+			MessageLog.Info(FText::Format(
+				NSLOCTEXT(
+					"InkpotDemoProsettaSync",
+					"CliLineMetadataAttached",
+					"Attached line metadata ({0} lines) from the Prosetta-CLI mirror."),
+				FText::AsNumber(LineCount)));
+		}
+		else
+		{
+			MessageLog.Warning(FText::Format(
+				NSLOCTEXT(
+					"InkpotDemoProsettaSync",
+					"CliLineMetadataUnusable",
+					"Prosetta-CLI lines at {0} produced no usable metadata; segments will display stripped but unresolved."),
+				FText::FromString(GetCliLinesPath())));
+		}
+	}
+	else
+	{
+		MessageLog.Warning(FText::Format(
+			NSLOCTEXT(
+				"InkpotDemoProsettaSync",
+				"CliLineMetadataMissing",
+				"Prosetta-CLI lines not found at {0}; segments will display stripped but unresolved."),
+			FText::FromString(GetCliLinesPath())));
+	}
+
+#if WITH_EDITORONLY_DATA
+	StoryAsset->UpdateAssetInfo(GetCliCompiledStoryPath());
+#endif
+
+	bool bTagsGenerated = false;
+	UInkpotImportPipelineLibrary::GenerateTAGs(StoryAsset, bTagsGenerated);
+	if (!bTagsGenerated)
+	{
+		MessageLog.Warning(FText::FromString(
+			TEXT("Gameplay tag regeneration did not complete cleanly for the Prosetta-CLI story asset.")));
+	}
+
+	StoryAsset->MarkPackageDirty();
+	StoryAsset->PostEditChange();
+	StoryAsset->GetOutermost()->MarkPackageDirty();
+
+	BroadcastStoryAssetUpdated(StoryAsset);
+
+	if (bCreatedAsset)
+	{
+		MessageLog.Info(FText::Format(
+			NSLOCTEXT(
+				"InkpotDemoProsettaSync",
+				"CliCreatedStoryAsset",
 				"Created the designated projected story asset at {0}."),
 			FText::FromString(GetStoryAssetObjectPath())));
 	}

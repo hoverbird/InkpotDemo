@@ -26,6 +26,20 @@ void FInkpotDemoEditorModule::RegisterMenus()
 	UToolMenu* ToolsMenu = UToolMenus::Get()->ExtendMenu("LevelEditor.MainMenu.Tools");
 	FToolMenuSection& Section = ToolsMenu->FindOrAddSection("InkpotDemo");
 
+	// Default ingestion path: the Prosetta-CLI mirror.
+	Section.AddMenuEntry(
+		"InkpotDemo.SyncProsettaCli",
+		LOCTEXT("SyncProsettaCliLabel", "Sync Prosetta (CLI)"),
+		LOCTEXT(
+			"SyncProsettaCliTooltip",
+			"Refresh /Game/InkpotDemo/Stories/ProsettaStory from the Prosetta-CLI mirror "
+			"(Saved/Prosetta/compiled/story.json + lines/lines.json)."),
+		FSlateIcon(),
+		FToolMenuExecuteAction::CreateRaw(
+			this,
+			&FInkpotDemoEditorModule::HandleSyncProsettaCli));
+
+	// Legacy Desktop projection path ( retained, deferred for future work ).
 	Section.AddMenuEntry(
 		"InkpotDemo.SyncProsettaProjection",
 		LOCTEXT("SyncProsettaProjectionLabel", "Sync Prosetta Projection"),
@@ -36,6 +50,21 @@ void FInkpotDemoEditorModule::RegisterMenus()
 		FToolMenuExecuteAction::CreateRaw(
 			this,
 			&FInkpotDemoEditorModule::HandleSyncProsettaProjection));
+}
+
+void FInkpotDemoEditorModule::HandleSyncProsettaCli(
+	const FToolMenuContext& MenuContext)
+{
+	if (!GEditor)
+	{
+		return;
+	}
+
+	if (UInkpotDemoProsettaSyncSubsystem* SyncSubsystem =
+			GEditor->GetEditorSubsystem<UInkpotDemoProsettaSyncSubsystem>())
+	{
+		SyncSubsystem->SyncFromCli();
+	}
 }
 
 void FInkpotDemoEditorModule::HandleSyncProsettaProjection(

@@ -14,4 +14,5 @@ public:
 private:
 	void RegisterMenus();
 	void HandleSyncProsettaProjection(const FToolMenuContext& MenuContext);
+	void HandleSyncProsettaCli(const FToolMenuContext& MenuContext);
 };
