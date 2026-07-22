@@ -1,9 +1,9 @@
 # Prosetta Desktop Integration
 
 ## Overview
-This demo is set up for a tandem-fork workflow:
+This demo is set up for a self-contained tandem-fork workflow:
 
-- The Unreal demo repo tracks a forked `Inkpot` plugin as a submodule at `InkpotDemo/Plugins/Inkpot`.
+- The Unreal demo repo vendors the reviewed `release` commit of the forked `Inkpot` plugin as a squashed subtree at `InkpotDemo/Plugins/Inkpot`.
 - Unreal consumes already-projected local files from `Saved/Prosetta/`.
 - Prosetta is the single source of truth for Ink compilation for these paths.
 
@@ -18,9 +18,9 @@ There are two ingestion paths, both reading from `Saved/Prosetta/`:
 
 ## Prosetta-CLI sync (default)
 
-The CLI (`~/code/prosetta/tools/prosetta-sync`, distributed via
-`downloads.prosetta.dev`) authenticates to the Prosetta backend and mirrors
-artifacts byte-for-byte into `<UnrealProject>/Saved/Prosetta/`:
+The repository embeds the reviewed .NET 10 CLI publish output at
+`Tools/ProsettaSync/publish`. The project-local wrappers in `Scripts/` invoke it
+and mirror artifacts byte-for-byte into `<UnrealProject>/Saved/Prosetta/`:
 
 | Path | Shape |
 |---|---|
@@ -31,9 +31,10 @@ artifacts byte-for-byte into `<UnrealProject>/Saved/Prosetta/`:
 Producer invocation:
 
 ```bash
-prosetta-sync init --base-url <url> --token "$PROSETTA_PROJECT_TOKEN" \
-  --unreal-project /path/to/InkpotDemo/InkpotDemo.uproject
-prosetta-sync sync
+export PROSETTA_PROJECT_TOKEN="<token>"
+export PROSETTA_PROJECT_ID="<project-id>"
+./Scripts/prosetta-sync.sh init
+./Scripts/prosetta-sync.sh sync
 ```
 
 ### Unreal-side ingest (CLI)

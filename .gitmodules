@@ -1,4 +1,0 @@
-[submodule "InkpotDemo/Plugins/Inkpot"]
-	path = InkpotDemo/Plugins/Inkpot
-	url = https://github.com/chanceagency/Inkpot.git
-	branch = phenry-integration
