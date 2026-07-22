@@ -1,0 +1,10 @@
+* text=auto
+
+# Unreal content and the vendored Inkpot compiler/runtime payloads are stored
+# through LFS so a clone materializes the embedded plugin correctly.
+InkpotDemo/Plugins/Inkpot/**/*.uasset filter=lfs diff=lfs merge=lfs -text
+InkpotDemo/Plugins/Inkpot/**/*.dll filter=lfs diff=lfs merge=lfs -text
+InkpotDemo/Plugins/Inkpot/**/*.exe filter=lfs diff=lfs merge=lfs -text
+InkpotDemo/Plugins/Inkpot/ThirdParty/InkCommandLine/*/inklecate filter=lfs diff=lfs merge=lfs -text
+Tools/ProsettaSync/publish/*.dll filter=lfs diff=lfs merge=lfs -text
+Tools/ProsettaSync/publish/*.pdb filter=lfs diff=lfs merge=lfs -text

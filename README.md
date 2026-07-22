@@ -1,27 +1,21 @@
 # Inkpot Demo
 Small demo project in Unreal showing how to use the Inkpot plugin for Unreal Engine created by [The Chinese Room](https://www.thechineseroom.co.uk/).<br><br>
 Inkpot is a wrapper for the scripting language **Ink** developed by [Inkle Studios](https://www.inklestudios.com/ink/)<br>
-This fork tracks the plugin through the [`chanceagency/Inkpot`](https://github.com/chanceagency/Inkpot/tree/phenry-integration) fork as a git submodule at `InkpotDemo/Plugins/Inkpot`.<br>
-See the [upstream Inkpot github](https://github.com/The-Chinese-Room/Inkpot) for the original project and the local [Prosetta desktop integration notes](Documentation/PROSETTA-DESKTOP-INTEGRATION.md) for the tandem-fork workflow.<br><br>
+This fork embeds the reviewed [`chanceagency/Inkpot`](https://github.com/chanceagency/Inkpot/tree/release) release as a squashed git subtree at `InkpotDemo/Plugins/Inkpot`.<br>
+See the [upstream Inkpot github](https://github.com/The-Chinese-Room/Inkpot) for the original project, the vendoring record at [`VENDOR.md`](InkpotDemo/Plugins/Inkpot/VENDOR.md), and the local [Prosetta desktop integration notes](Documentation/PROSETTA-DESKTOP-INTEGRATION.md).<br><br>
 This project works with Unreal Engine version 5.7 or later.<br>
 
 ---
 
 ## Cloning and setup
 
-Clone this repo with submodules so the forked plugin lands at the expected path:
+Clone normally; the forked plugin and Prosetta sync CLI are embedded:
 
 ```bash
-git clone --recurse-submodules https://github.com/hoverbird/InkpotDemo.git
+git clone https://github.com/hoverbird/InkpotDemo.git
 ```
 
-If you already cloned without submodules:
-
-```bash
-git submodule update --init --recursive
-```
-
-The project expects the plugin to live at `InkpotDemo/Plugins/Inkpot`. Do not rename or relocate that folder.
+The project expects the plugin to live at `InkpotDemo/Plugins/Inkpot`. Do not rename, relocate, or replace that folder. Git LFS is required because the embedded plugin includes Unreal assets and Ink compiler binaries.
 
 ---
 
@@ -35,6 +29,12 @@ For the Prosetta-integrated path, Unreal does not authenticate with Prosetta and
 - `Saved/Prosetta/Debug/concatenated-source.ink` is debug-only and should not be compiled in Unreal.
 
 In the Unreal Editor, use `Tools -> Sync Prosetta Projection` to refresh `/Game/InkpotDemo/Stories/ProsettaStory` from the projected compiled JSON and run local event-binding validation.
+
+For CLI-driven sync, use the embedded .NET 10 `Prosetta.SyncTool` via
+`./Scripts/prosetta-sync.sh` (macOS/Linux) or
+`./Scripts/prosetta-sync.ps1` (Windows). It mirrors data to the nested
+`InkpotDemo/Saved/Prosetta/` directory; see
+[`Scripts/ProsettaSync.README.md`](Scripts/ProsettaSync.README.md).
 
 Expected projected files:
 
@@ -612,4 +612,3 @@ Select the automation panel, and click the check box next to **Inkpot**.<br>
 Then hit the play button to start the tests.<br>
 
 ![RunTests](Documentation/RunTests.png)
-
